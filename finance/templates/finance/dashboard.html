@@ -1,0 +1,45 @@
+{% extends "finance/base.html" %}
+{% block content %}
+<h2>Dashboard</h2>
+
+<div class="card">
+    <strong>This month's spend:</strong> {{ this_month_total }} &nbsp;|&nbsp;
+    <strong>Last month:</strong> {{ last_month_total }}
+    {% if trend_pct is not None %}
+        &nbsp;|&nbsp;
+        {% if trend_pct > 0 %}
+            <span style="color:#dc2626;">↑ {{ trend_pct }}% vs last month</span>
+        {% else %}
+            <span style="color:#16a34a;">↓ {{ trend_pct }}% vs last month</span>
+        {% endif %}
+    {% endif %}
+</div>
+
+{% for alert in budget_alerts %}
+<div class="alert">
+    ⚠ {{ alert.category }}: {{ alert.spent }} / {{ alert.limit }} used ({{ alert.pct_used }}%)
+</div>
+{% endfor %}
+
+<div class="card">
+    <canvas id="categoryChart" height="100"></canvas>
+</div>
+
+<script>
+fetch("{% url 'dashboard_chart_data' %}")
+    .then(res => res.json())
+    .then(data => {
+        new Chart(document.getElementById('categoryChart'), {
+            type: 'pie',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    data: data.totals,
+                    backgroundColor: ['#2563eb','#dc2626','#16a34a','#f59e0b','#7c3aed','#0891b2','#db2777','#65a30d']
+                }]
+            },
+            options: { responsive: true, plugins: { title: { display: true, text: 'Spend by Category (This Month)' } } }
+        });
+    });
+</script>
+{% endblock %}

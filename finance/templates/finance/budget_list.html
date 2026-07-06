@@ -1,0 +1,18 @@
+{% extends "finance/base.html" %}
+{% block content %}
+<h2>Budgets</h2>
+<table>
+    <tr><th>Category</th><th>Monthly Limit</th></tr>
+    {% for b in budgets %}
+    <tr><td>{{ b.category.name }}</td><td>{{ b.monthly_limit }}</td></tr>
+    {% empty %}
+    <tr><td colspan="2">No budgets set yet.</td></tr>
+    {% endfor %}
+</table>
+<h3>Add Budget</h3>
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Save Budget</button>
+</form>
+{% endblock %}

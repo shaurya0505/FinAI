@@ -1,0 +1,23 @@
+{% extends "finance/base.html" %}
+{% block content %}
+<h2>Transactions</h2>
+<a href="{% url 'transaction_add' %}"><button>+ Add Transaction</button></a>
+<table>
+    <tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th>Amount</th><th></th></tr>
+    {% for txn in transactions %}
+    <tr>
+        <td>{{ txn.date }}</td>
+        <td>{{ txn.description }}</td>
+        <td>{{ txn.category.name|default:"Uncategorized" }}</td>
+        <td>{{ txn.get_type_display }}</td>
+        <td>{{ txn.amount }}</td>
+        <td>
+            <a href="{% url 'transaction_edit' txn.pk %}">Edit</a> |
+            <a href="{% url 'transaction_delete' txn.pk %}">Delete</a>
+        </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6">No transactions yet.</td></tr>
+    {% endfor %}
+</table>
+{% endblock %}
