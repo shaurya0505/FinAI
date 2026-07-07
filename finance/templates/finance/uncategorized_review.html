@@ -1,0 +1,30 @@
+{% extends "finance/base.html" %}
+{% block content %}
+<h2>Review Uncategorized Transactions</h2>
+<p><small>These transactions didn't match any keyword rule in the auto-categorizer. Assign a category manually below.</small></p>
+<table>
+    <tr><th>Date</th><th>Description</th><th>Amount</th><th>Assign Category</th></tr>
+    {% for txn in transactions %}
+    <tr>
+        <td>{{ txn.date }}</td>
+        <td>{{ txn.description }}</td>
+        <td>{{ txn.amount }}</td>
+        <td>
+            <form method="post" style="display:flex; gap:6px;">
+                {% csrf_token %}
+                <input type="hidden" name="transaction_id" value="{{ txn.id }}">
+                <select name="category_id" required>
+                    <option value="">Select...</option>
+                    {% for c in categories %}
+                    <option value="{{ c.id }}">{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit">Save</button>
+            </form>
+        </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4">Nothing to review -- everything's categorized.</td></tr>
+    {% endfor %}
+</table>
+{% endblock %}

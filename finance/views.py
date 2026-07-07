@@ -1,9 +1,10 @@
 from datetime import date
+import csv
 from dateutil.relativedelta import relativedelta
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect, get_object_or_404
-from django.db.models import Sum
-from django.http import JsonResponse
+from django.db.models import Sum, Q
+from django.http import JsonResponse, HttpResponse
 
 from .models import Transaction, Budget, Category
 from .forms import TransactionForm, BudgetForm
@@ -13,7 +14,32 @@ from .categorization import categorize
 @login_required
 def transaction_list(request):
     transactions = Transaction.objects.filter(user=request.user)
-    return render(request, "finance/transaction_list.html", {"transactions": transactions})
+
+    category_id = request.GET.get("category")
+    date_from = request.GET.get("date_from")
+    date_to = request.GET.get("date_to")
+    query = request.GET.get("q")
+
+    if category_id:
+        transactions = transactions.filter(category_id=category_id)
+    if date_from:
+        transactions = transactions.filter(date__gte=date_from)
+    if date_to:
+        transactions = transactions.filter(date__lte=date_to)
+    if query:
+        transactions = transactions.filter(description__icontains=query)
+
+    categories = Category.objects.all().order_by("name")
+
+    context = {
+        "transactions": transactions,
+        "categories": categories,
+        "selected_category": category_id or "",
+        "date_from": date_from or "",
+        "date_to": date_to or "",
+        "query": query or "",
+    }
+    return render(request, "finance/transaction_list.html", context)
 
 
 @login_required
@@ -55,6 +81,70 @@ def transaction_delete(request, pk):
         txn.delete()
         return redirect("transaction_list")
     return render(request, "finance/transaction_confirm_delete.html", {"transaction": txn})
+
+
+@login_required
+def transaction_export_csv(request):
+    """
+    Export the user's transactions as CSV. Honors the same filters as the
+    transaction list page (category/date range/search), so 'export what
+    I'm looking at' works, not just 'export everything'.
+    """
+    transactions = Transaction.objects.filter(user=request.user)
+
+    category_id = request.GET.get("category")
+    date_from = request.GET.get("date_from")
+    date_to = request.GET.get("date_to")
+    query = request.GET.get("q")
+
+    if category_id:
+        transactions = transactions.filter(category_id=category_id)
+    if date_from:
+        transactions = transactions.filter(date__gte=date_from)
+    if date_to:
+        transactions = transactions.filter(date__lte=date_to)
+    if query:
+        transactions = transactions.filter(description__icontains=query)
+
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="transactions.csv"'
+
+    writer = csv.writer(response)
+    writer.writerow(["Date", "Description", "Category", "Type", "Amount"])
+    for txn in transactions:
+        writer.writerow([
+            txn.date, txn.description,
+            txn.category.name if txn.category else "Uncategorized",
+            txn.get_type_display(), txn.amount,
+        ])
+
+    return response
+
+
+@login_required
+def uncategorized_review(request):
+    """
+    Surfaces transactions the rule-based categorizer couldn't confidently
+    match, so the user can manually fix them. This is the honest failure
+    mode of keyword-based categorization -- rather than hiding it, we
+    give the user a place to correct it.
+    """
+    uncategorized_category, _ = Category.objects.get_or_create(name="Uncategorized")
+    transactions = Transaction.objects.filter(user=request.user, category=uncategorized_category)
+
+    if request.method == "POST":
+        txn_id = request.POST.get("transaction_id")
+        category_id = request.POST.get("category_id")
+        txn = get_object_or_404(Transaction, pk=txn_id, user=request.user)
+        txn.category_id = category_id
+        txn.save()
+        return redirect("uncategorized_review")
+
+    categories = Category.objects.exclude(name="Uncategorized").order_by("name")
+    return render(request, "finance/uncategorized_review.html", {
+        "transactions": transactions,
+        "categories": categories,
+    })
 
 
 @login_required

@@ -2,6 +2,23 @@
 {% block content %}
 <h2>Transactions</h2>
 <a href="{% url 'transaction_add' %}"><button>+ Add Transaction</button></a>
+<a href="{% url 'transaction_export_csv' %}?category={{ selected_category }}&date_from={{ date_from }}&date_to={{ date_to }}&q={{ query }}"><button>Export CSV</button></a>
+<a href="{% url 'uncategorized_review' %}"><button>Review Uncategorized</button></a>
+
+<form method="get" style="margin: 15px 0;">
+    <input type="text" name="q" placeholder="Search description" value="{{ query }}">
+    <select name="category">
+        <option value="">All Categories</option>
+        {% for c in categories %}
+        <option value="{{ c.id }}" {% if selected_category == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+    </select>
+    From: <input type="date" name="date_from" value="{{ date_from }}">
+    To: <input type="date" name="date_to" value="{{ date_to }}">
+    <button type="submit">Filter</button>
+    <a href="{% url 'transaction_list' %}">Clear</a>
+</form>
+
 <table>
     <tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th>Amount</th><th></th></tr>
     {% for txn in transactions %}
